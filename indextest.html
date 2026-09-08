@@ -2803,8 +2803,69 @@ body.no-anim *, body.no-anim *::before, body.no-anim *::after {
 }
 
 
+/* ===== ACCOUNT / SYNC ===== */
+.mj-avatar {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-ui); font-weight: 700; font-size: 17px;
+  flex-shrink: 0;
+}
+.mj-auth-field { margin-bottom: 14px; }
+.mj-auth-field .field-label {
+  font-family: var(--font-ui); font-size: 12px; font-weight: 600;
+  color: var(--text-sub); margin-bottom: 6px;
+}
+.mj-auth-input {
+  width: 100%; box-sizing: border-box;
+  background: var(--bg-elev-2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 12px 14px;
+  font-family: var(--font-ui); font-size: 15px; color: var(--text);
+  outline: none;
+}
+.mj-auth-input:focus { border-color: var(--accent); }
+.mj-auth-tabs {
+  display: flex; gap: 4px; padding: 4px;
+  background: var(--bg-elev-2); border-radius: var(--radius-sm);
+  margin-bottom: 20px;
+}
+.mj-auth-tabs button {
+  flex: 1; border: none; border-radius: calc(var(--radius-sm) - 3px);
+  padding: 10px; font-family: var(--font-ui); font-size: 13px;
+  cursor: pointer; background: transparent; color: var(--text-sub); font-weight: 500;
+}
+.mj-auth-tabs button.active {
+  background: var(--bg-elev); color: var(--accent); font-weight: 700;
+}
+.mj-auth-error {
+  display: none; font-family: var(--font-ui); font-size: 13px;
+  color: var(--wrong); background: var(--wrong-soft);
+  padding: 10px 12px; border-radius: var(--radius-sm); margin-bottom: 14px;
+}
+.mj-auth-note {
+  font-family: var(--font-ui); font-size: 12px; color: var(--text-dim);
+  line-height: 1.6; margin-top: 16px;
+}
+#mj-sync-badge {
+  position: fixed; left: 50%; transform: translateX(-50%) translateY(-80px);
+  top: 12px; z-index: 3000;
+  display: flex; align-items: center; gap: 7px;
+  background: var(--bg-elev); border: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+  border-radius: 999px; padding: 8px 16px;
+  font-family: var(--font-ui); font-size: 13px; font-weight: 600; color: var(--text-sub);
+  opacity: 0; pointer-events: none; transition: transform .3s, opacity .3s;
+}
+#mj-sync-badge.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+#mj-sync-badge .material-symbols-outlined { font-size: 16px; }
+#mj-sync-badge.spin .material-symbols-outlined { animation: mjspin 1s linear infinite; }
+@keyframes mjspin { to { transform: rotate(360deg); } }
 
 </style>
+
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
 
 </head>
 
@@ -2883,6 +2944,79 @@ body.no-anim *, body.no-anim *::before, body.no-anim *::after {
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- Sync badge -->
+<div id="mj-sync-badge">
+  <span class="material-symbols-outlined">cloud_sync</span>
+  <span id="mj-sync-text">同期中…</span>
+</div>
+
+<!-- Auth modal -->
+<div class="modal-backdrop" id="mj-auth-backdrop"></div>
+<div class="search-panel" id="mj-auth-panel">
+  <div class="panel-head">
+    <span class="material-symbols-outlined" style="color:var(--text-sub);">account_circle</span>
+    <span class="panel-title" id="mj-auth-title">ログイン</span>
+    <button class="icon-btn" id="mj-auth-close" aria-label="閉じる">
+      <span class="material-symbols-outlined">close</span>
+    </button>
+  </div>
+  <div class="panel-body">
+    <div style="padding:4px 0 8px;">
+      <div class="mj-auth-tabs">
+        <button id="mj-tab-login" class="active">ログイン</button>
+        <button id="mj-tab-register">新規登録</button>
+      </div>
+
+      <div class="mj-auth-error" id="mj-auth-error"></div>
+
+      <!-- Login form -->
+      <div id="mj-form-login">
+        <div class="mj-auth-field">
+          <div class="field-label">ユーザー名</div>
+          <input class="mj-auth-input" type="text" id="mj-login-username"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username">
+        </div>
+        <div class="mj-auth-field">
+          <div class="field-label">パスワード</div>
+          <input class="mj-auth-input" type="password" id="mj-login-password"
+                 autocomplete="current-password" placeholder="••••••••">
+        </div>
+        <button class="btn-cta" id="mj-login-btn" style="margin-top:20px;width:100%;">ログイン</button>
+        <div class="mj-auth-note">
+          AMS（出席管理システム）のアカウントをそのまま使えます。
+        </div>
+      </div>
+
+      <!-- Register form -->
+      <div id="mj-form-register" style="display:none;">
+        <div class="mj-auth-field">
+          <div class="field-label">ユーザー名（半角英数字・3〜20文字）</div>
+          <input class="mj-auth-input" type="text" id="mj-reg-username"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username">
+        </div>
+        <div class="mj-auth-field">
+          <div class="field-label">表示名</div>
+          <input class="mj-auth-input" type="text" id="mj-reg-displayname" placeholder="なまえ">
+        </div>
+        <div class="mj-auth-field">
+          <div class="field-label">パスワード（6文字以上）</div>
+          <input class="mj-auth-input" type="password" id="mj-reg-password"
+                 autocomplete="new-password" placeholder="••••••••">
+        </div>
+        <div class="mj-auth-field">
+          <div class="field-label">パスワード（確認）</div>
+          <input class="mj-auth-input" type="password" id="mj-reg-password2"
+                 autocomplete="new-password" placeholder="••••••••">
+        </div>
+        <button class="btn-cta" id="mj-register-btn" style="margin-top:20px;width:100%;">登録する</button>
+        <div class="mj-auth-note">
+          登録すると、この端末の学習データがそのままクラウドに保存されます。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Custom Subject Modal -->
 <div class="modal-backdrop" id="custom-subject-backdrop"></div>
@@ -5007,6 +5141,9 @@ function initSettings() {
   function renderSettings() {
     body.innerHTML = '';
 
+    // === ACCOUNT (最上部) ===
+    if (window.MJAuth) body.appendChild(MJAuth.buildSection());
+
     // === STATS ===
     const totalSolves = getTotalSolves();
     const streak = getStreak();
@@ -5722,6 +5859,414 @@ async function boot() {
 }
 window.go = go;
 boot();
+</script>
+
+<script>
+/* =====================================================================
+   FIREBASE AUTH & SYNC
+   - AMS と同一プロジェクト。アカウント（users/usernames）を共有する
+   - majanca のデータは users/{uid}/majanca/ 配下に隔離
+===================================================================== */
+(function () {
+
+firebase.initializeApp({
+  apiKey: "AIzaSyDUK2zTNV9Y-DU7LnMPjJkSAl-nxXt54Ek",
+  authDomain: "ams-project-d2ae1.firebaseapp.com",
+  projectId: "ams-project-d2ae1",
+  storageBucket: "ams-project-d2ae1.firebasestorage.app",
+  messagingSenderId: "147139619218",
+  appId: "1:147139619218:web:33973c071b123b0680b94b"
+});
+
+const fbAuth = firebase.auth();
+const fbDb   = firebase.firestore();
+const EMAIL_DOMAIN = '@ams.b8ihua.com';
+const SYNC_META = 'majanca_sync_meta_v1';
+const DOC_LIMIT = 900000;   // 1MB 制限に対する安全域
+
+let mjUser     = null;   // firebase.User
+let mjProfile  = null;   // { username, displayName, ... }
+let mjApplying = false;  // pull 適用中は push を抑止
+let pushTimer  = null;
+
+/* ---------- 小物 ---------- */
+const jstr  = v => JSON.stringify(v);
+const jparse = (s, fb) => { try { const v = JSON.parse(s); return v == null ? fb : v; } catch { return fb; } };
+const docId = s => 'x' + String(s).replace(/[^A-Za-z0-9_-]/g, '_');
+
+function badge(text, spinning) {
+  const el = document.getElementById('mj-sync-badge');
+  const tx = document.getElementById('mj-sync-text');
+  if (!el) return;
+  if (tx) tx.textContent = text;
+  el.classList.toggle('spin', !!spinning);
+  el.classList.add('show');
+}
+function badgeHide(delay = 0) {
+  setTimeout(() => document.getElementById('mj-sync-badge')?.classList.remove('show'), delay);
+}
+
+/* ---------- マージ ---------- */
+// records: { subjectId: { 'YYYY-MM-DD': count } } → 日ごとに大きい方を採用
+function mergeRecords(a, b) {
+  const out = JSON.parse(JSON.stringify(a || {}));
+  for (const sid in (b || {})) {
+    if (!out[sid]) out[sid] = {};
+    for (const d in b[sid]) out[sid][d] = Math.max(out[sid][d] || 0, b[sid][d] || 0);
+  }
+  return out;
+}
+// flags: { subjectId: [qid, ...] } → 和集合
+function mergeFlags(a, b) {
+  const out = {};
+  for (const sid of new Set([...Object.keys(a || {}), ...Object.keys(b || {})]))
+    out[sid] = [...new Set([...((a || {})[sid] || []), ...((b || {})[sid] || [])])];
+  return out;
+}
+// grades: { subjectId: { qid: {grade, ts} } } → ts が新しい方
+function mergeGrades(a, b) {
+  const out = JSON.parse(JSON.stringify(a || {}));
+  for (const sid in (b || {})) {
+    if (!out[sid]) out[sid] = {};
+    for (const q in b[sid]) {
+      const mine = out[sid][q], theirs = b[sid][q];
+      if (!mine || (theirs?.ts || 0) > (mine.ts || 0)) out[sid][q] = theirs;
+    }
+  }
+  return out;
+}
+// 科目リスト: id で和集合（ローカル優先）
+function mergeSubjectList(a, b) {
+  const out = [...(a || [])];
+  const ids = new Set(out.map(s => s.id));
+  for (const s of (b || [])) if (!ids.has(s.id)) { out.push(s); ids.add(s.id); }
+  return out;
+}
+
+/* ---------- アップロード ---------- */
+async function pushAll() {
+  if (!mjUser) return;
+  const uid = mjUser.uid;
+  badge('同期中…', true);
+  try {
+    const batch = fbDb.batch();
+    const col = fbDb.collection('users').doc(uid).collection('majanca');
+
+    batch.set(col.doc('core'), {
+      records:        jstr(LS.get(STORAGE.RECORDS, {})),
+      flags:          jstr(LS.get(STORAGE.FLAGS, {})),
+      prefs:          jstr(LS.get(STORAGE.PREFS, {})),
+      colors:         jstr(LS.get(STORAGE.COLORS, {})),
+      customSubjects: jstr(LS.get(STORAGE.CUSTOM_SUBJECTS, [])),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    // 成績は科目ごとに分割（1ドキュメント1MB制限の回避）
+    const grades = LS.get(STORAGE.GRADES, {});
+    for (const sid in grades)
+      batch.set(col.doc('grades_' + docId(sid)), { sid, g: jstr(grades[sid]) });
+
+    // 自作科目の問題データも科目ごとに
+    const customData = LS.get(STORAGE.CUSTOM_DATA, {});
+    const skipped = [];
+    for (const sid in customData) {
+      const payload = jstr(customData[sid]);
+      if (payload.length > DOC_LIMIT) { skipped.push(sid); continue; }
+      batch.set(col.doc('custom_' + docId(sid)), { sid, d: payload });
+    }
+
+    await batch.commit();
+    LS.set(SYNC_META, { lastPush: Date.now() });
+    badge('同期完了', false);
+    badgeHide(1400);
+    if (skipped.length) showToast(`自作科目のデータが大きすぎて同期できませんでした (${skipped.join(', ')})`, 3000);
+  } catch (e) {
+    console.error('[sync] push:', e);
+    badge('同期エラー', false);
+    badgeHide(2200);
+  }
+}
+
+/* ---------- ダウンロード + マージ ---------- */
+async function pullAndMerge() {
+  if (!mjUser) return;
+  const uid = mjUser.uid;
+  badge('データを読み込み中…', true);
+  mjApplying = true;
+  try {
+    const col = fbDb.collection('users').doc(uid).collection('majanca');
+    const coreSnap = await col.doc('core').get();
+
+    // クラウドが空 = この端末のデータをそのまま初期状態にする
+    if (!coreSnap.exists) {
+      mjApplying = false;
+      await pushAll();
+      showToast('この端末の学習データをクラウドに保存しました', 2600);
+      return;
+    }
+
+    const remote = coreSnap.data();
+    const meta = LS.get(SYNC_META, {});
+    const remoteMs = remote.updatedAt?.toMillis ? remote.updatedAt.toMillis() : 0;
+    const remoteIsNewer = remoteMs > (meta.lastPush || 0);
+
+    const before = jstr([LS.get(STORAGE.RECORDS, {}), LS.get(STORAGE.FLAGS, {}),
+                         LS.get(STORAGE.GRADES, {}), LS.get(STORAGE.CUSTOM_SUBJECTS, [])]);
+
+    LS.set(STORAGE.RECORDS, mergeRecords(LS.get(STORAGE.RECORDS, {}), jparse(remote.records, {})));
+    LS.set(STORAGE.FLAGS,   mergeFlags(LS.get(STORAGE.FLAGS, {}),     jparse(remote.flags, {})));
+    LS.set(STORAGE.CUSTOM_SUBJECTS,
+      mergeSubjectList(LS.get(STORAGE.CUSTOM_SUBJECTS, []), jparse(remote.customSubjects, [])));
+
+    // 設定系は最終更新が新しい方を採用
+    if (remoteIsNewer) {
+      const p = jparse(remote.prefs, null);  if (p) LS.set(STORAGE.PREFS, p);
+      const c = jparse(remote.colors, null); if (c) LS.set(STORAGE.COLORS, c);
+    }
+
+    // 成績（科目ごと）
+    const gSnap = await col.where(firebase.firestore.FieldPath.documentId(), '>=', 'grades_')
+                           .where(firebase.firestore.FieldPath.documentId(), '<', 'grades`').get();
+    const remoteGrades = {};
+    gSnap.forEach(d => { const v = d.data(); if (v.sid) remoteGrades[v.sid] = jparse(v.g, {}); });
+    LS.set(STORAGE.GRADES, mergeGrades(LS.get(STORAGE.GRADES, {}), remoteGrades));
+
+    // 自作科目の問題データ（ローカルに無いものだけ取得）
+    const localCustom = LS.get(STORAGE.CUSTOM_DATA, {});
+    const wanted = LS.get(STORAGE.CUSTOM_SUBJECTS, []).map(s => s.id).filter(id => !localCustom[id]);
+    for (const sid of wanted) {
+      const d = await col.doc('custom_' + docId(sid)).get();
+      if (d.exists) localCustom[sid] = jparse(d.data().d, null);
+    }
+    LS.set(STORAGE.CUSTOM_DATA, localCustom);
+
+    const after = jstr([LS.get(STORAGE.RECORDS, {}), LS.get(STORAGE.FLAGS, {}),
+                        LS.get(STORAGE.GRADES, {}), LS.get(STORAGE.CUSTOM_SUBJECTS, [])]);
+
+    mjApplying = false;
+    await pushAll();
+
+    if (before !== after) {
+      Prefs.load(); Prefs.apply();
+      await route();
+      showToast('学習データを同期しました', 2200);
+    }
+  } catch (e) {
+    console.error('[sync] pull:', e);
+    badge('同期エラー', false);
+    badgeHide(2200);
+  } finally {
+    mjApplying = false;
+  }
+}
+
+/* ---------- 自動同期: LS.set をフック ---------- */
+const _lsSet = LS.set.bind(LS);
+LS.set = function (k, v) {
+  _lsSet(k, v);
+  if (!mjUser || mjApplying) return;
+  if (k === STORAGE.THEME || k === SYNC_META) return;   // テーマは端末ごと
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushAll, 3000);
+};
+
+setInterval(() => { if (mjUser && !mjApplying) pushAll(); }, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && mjUser && pushTimer) {
+    clearTimeout(pushTimer); pushTimer = null; pushAll();
+  }
+});
+
+/* ---------- 認証状態 ---------- */
+fbAuth.onAuthStateChanged(async (user) => {
+  mjUser = user;
+  if (user) {
+    try {
+      const snap = await fbDb.collection('users').doc(user.uid).get();
+      mjProfile = snap.exists ? snap.data() : { displayName: 'User', username: '' };
+    } catch { mjProfile = { displayName: 'User', username: '' }; }
+    refreshSection();
+    await pullAndMerge();
+  } else {
+    mjProfile = null;
+  }
+  refreshSection();
+});
+
+/* ---------- 設定パネルのアカウント欄 ---------- */
+function buildSection() {
+  const sec = el('div', { className: 'settings-section', id: 'mj-account-section' });
+  sec.innerHTML = `<div class="settings-section-title">アカウント</div>`;
+  const card = el('div', { className: 'settings-card' });
+
+  if (mjUser && mjProfile) {
+    const dn = mjProfile.displayName || 'User';
+    const un = mjProfile.username || '';
+    const info = el('div', { className: 'settings-row' });
+    info.innerHTML = `
+      <div class="mj-avatar">${escapeHTML(dn.charAt(0).toUpperCase())}</div>
+      <div class="info">
+        <div class="row-title">${escapeHTML(dn)}</div>
+        <div class="row-sub">@${escapeHTML(un)} · 同期中</div>
+      </div>`;
+    card.appendChild(info);
+
+    const sync = el('div', { className: 'settings-row action', onClick: () => pushAll() });
+    sync.innerHTML = `
+      <div class="ic"><span class="material-symbols-outlined">cloud_sync</span></div>
+      <div class="info">
+        <div class="row-title">今すぐ同期</div>
+        <div class="row-sub">この端末のデータをクラウドに送る</div>
+      </div>
+      <div class="control"><span class="material-symbols-outlined" style="color:var(--text-dim);font-size:18px;">chevron_right</span></div>`;
+    card.appendChild(sync);
+
+    const out = el('div', { className: 'settings-row action danger', onClick: doLogout });
+    out.innerHTML = `
+      <div class="ic"><span class="material-symbols-outlined">logout</span></div>
+      <div class="info">
+        <div class="row-title">ログアウト</div>
+        <div class="row-sub">この端末のデータは残ります</div>
+      </div>`;
+    card.appendChild(out);
+  } else {
+    const row = el('div', { className: 'settings-row action', onClick: openAuth });
+    row.innerHTML = `
+      <div class="ic"><span class="material-symbols-outlined">account_circle</span></div>
+      <div class="info">
+        <div class="row-title">ログイン / 新規登録</div>
+        <div class="row-sub">どの端末でも同じ学習データを使う</div>
+      </div>
+      <div class="control"><span class="material-symbols-outlined" style="color:var(--text-dim);font-size:18px;">chevron_right</span></div>`;
+    card.appendChild(row);
+  }
+
+  sec.appendChild(card);
+  return sec;
+}
+
+function refreshSection() {
+  const old = document.getElementById('mj-account-section');
+  if (old) old.replaceWith(buildSection());
+}
+
+/* ---------- モーダル ---------- */
+function openAuth() {
+  document.getElementById('mj-auth-backdrop').classList.add('open');
+  document.getElementById('mj-auth-panel').classList.add('open');
+  switchTab('login');
+}
+function closeAuth() {
+  document.getElementById('mj-auth-backdrop').classList.remove('open');
+  document.getElementById('mj-auth-panel').classList.remove('open');
+  showError('');
+}
+function switchTab(tab) {
+  const isLogin = tab === 'login';
+  document.getElementById('mj-form-login').style.display    = isLogin ? 'block' : 'none';
+  document.getElementById('mj-form-register').style.display = isLogin ? 'none'  : 'block';
+  document.getElementById('mj-tab-login').classList.toggle('active', isLogin);
+  document.getElementById('mj-tab-register').classList.toggle('active', !isLogin);
+  document.getElementById('mj-auth-title').textContent = isLogin ? 'ログイン' : '新規登録';
+  showError('');
+}
+function showError(msg) {
+  const e = document.getElementById('mj-auth-error');
+  e.textContent = msg;
+  e.style.display = msg ? 'block' : 'none';
+}
+
+async function doLogin() {
+  const username = (document.getElementById('mj-login-username').value || '').toLowerCase().trim();
+  const password = document.getElementById('mj-login-password').value;
+  const btn = document.getElementById('mj-login-btn');
+  if (!username || !password) return showError('ユーザー名とパスワードを入力してください');
+
+  btn.disabled = true; btn.textContent = 'ログイン中…';
+  try {
+    await fbAuth.signInWithEmailAndPassword(username + EMAIL_DOMAIN, password);
+    closeAuth();
+    showToast('ログインしました');
+  } catch (e) {
+    showError(
+      (e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') ? 'ユーザー名またはパスワードが違います'
+      : e.code === 'auth/user-not-found' ? 'ユーザーが見つかりません'
+      : e.code === 'auth/too-many-requests' ? 'しばらく時間をおいて再試行してください'
+      : e.message
+    );
+  } finally {
+    btn.disabled = false; btn.textContent = 'ログイン';
+  }
+}
+
+async function doRegister() {
+  const username    = (document.getElementById('mj-reg-username').value || '').toLowerCase().trim();
+  const displayName = (document.getElementById('mj-reg-displayname').value || '').trim();
+  const password    = document.getElementById('mj-reg-password').value;
+  const confirm     = document.getElementById('mj-reg-password2').value;
+  const btn = document.getElementById('mj-register-btn');
+
+  if (!username || !displayName || !password) return showError('すべての項目を入力してください');
+  if (!/^[a-z0-9_]{3,20}$/.test(username))     return showError('ユーザー名は3〜20文字の半角英数字・アンダースコアで');
+  if (password.length < 6)                     return showError('パスワードは6文字以上で入力してください');
+  if (password !== confirm)                    return showError('パスワードが一致しません');
+
+  btn.disabled = true; btn.textContent = '登録中…';
+  try {
+    const unSnap = await fbDb.collection('usernames').doc(username).get();
+    if (unSnap.exists) throw new Error('このユーザー名は既に使われています');
+
+    const cred = await fbAuth.createUserWithEmailAndPassword(username + EMAIL_DOMAIN, password);
+    const uid = cred.user.uid;
+
+    await Promise.all([
+      fbDb.collection('usernames').doc(username).set({ uid }),
+      fbDb.collection('users').doc(uid).set({
+        username, displayName,
+        isPublic: false, shareMemo: false, shareToken: null,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      })
+    ]);
+
+    mjProfile = { username, displayName, isPublic: false, shareMemo: false };
+    closeAuth();
+    showToast(`ようこそ、${displayName} さん`, 2400);
+  } catch (e) {
+    showError(e.code === 'auth/email-already-in-use' ? 'このユーザー名は既に使われています' : e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '登録する';
+  }
+}
+
+async function doLogout() {
+  if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; await pushAll(); }
+  await fbAuth.signOut();
+  mjUser = null; mjProfile = null;
+  refreshSection();
+  showToast('ログアウトしました');
+}
+
+/* ---------- イベント ---------- */
+document.addEventListener('DOMContentLoaded', bind);
+if (document.readyState !== 'loading') bind();
+function bind() {
+  if (bind._done) return; bind._done = true;
+  document.getElementById('mj-auth-close')?.addEventListener('click', closeAuth);
+  document.getElementById('mj-auth-backdrop')?.addEventListener('click', closeAuth);
+  document.getElementById('mj-tab-login')?.addEventListener('click', () => switchTab('login'));
+  document.getElementById('mj-tab-register')?.addEventListener('click', () => switchTab('register'));
+  document.getElementById('mj-login-btn')?.addEventListener('click', doLogin);
+  document.getElementById('mj-register-btn')?.addEventListener('click', doRegister);
+  document.getElementById('mj-login-password')?.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  document.getElementById('mj-reg-password2')?.addEventListener('keydown', e => { if (e.key === 'Enter') doRegister(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('mj-auth-panel')?.classList.contains('open')) closeAuth();
+  });
+}
+
+window.MJAuth = { buildSection, refreshSection, openAuth, pushAll, pullAndMerge };
+
+})();
 </script>
 
 </body>
