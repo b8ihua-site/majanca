@@ -16,6 +16,12 @@
 { "id": "OR",  "name": "歯科口腔外科学",   "subname": "Oral and Maxillofacial surgery",  "color": "#91B7BB", "file": "de.json"  }
       ]
     },
+        {
+      "label": "4年後期科目",
+      "subjects": [
+        { "id": "Ge",  "name": "老年医学",   "subname": "Geriatric medicine",  "color": "#57303B", "file": "ge.json"  }
+      ]
+    },
     {
       "label": "3年前期科目",
       "subjects": [
