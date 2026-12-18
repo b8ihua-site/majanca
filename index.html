@@ -1685,8 +1685,8 @@ body.dark-mode .mask { background: #2a2e36; }
 }
 .choice-text { flex:1; padding-top:2px; }
 
-/* 未選択・不正解だった選択肢は少し薄く */
-.choice-list.answered .choice-item:not(.selected-correct):not(.selected-wrong):not(.correct-choice) {
+/* 未選択・不正解だった選択肢は少し薄く（解説文は薄くしない） */
+.choice-list.answered .choice-item:not(.selected-correct):not(.selected-wrong):not(.correct-choice) .choice-row {
   opacity:.6;
 }
 
@@ -1704,9 +1704,14 @@ body.dark-mode .mask { background: #2a2e36; }
 }
 
 .choice-item.expanded .choice-exp {
-  max-height:600px;
+  max-height:1200px;
   opacity:1;
   padding:0 16px 15px;
+}
+
+.choice-exp-inner {
+  border-top:1px dashed var(--border-strong);
+  padding-top:11px;
 }
 
 .choice-row {
@@ -3320,9 +3325,13 @@ async function loadSubject(subject) {
 function enrichChoiceQuestions(units) {
   for (const u of units) {
     for (const q of u.questions) {
-      if (Array.isArray(q.choices) && q.choices.length > 0 && q.overview && !q.exp) {
-        q.exp = q.overview; // 解説パネルには「総評」だけ入れる
-      }
+      if (!Array.isArray(q.choices) || q.choices.length === 0) continue;
+      // 解説パネルには全体の解説（overview）を入れる
+      if (q.overview && !q.exp) q.exp = q.overview;
+      // 選択肢ごとの解説: choices[i].exp / choices[i].explanation / q.choiceExps[i] のどれでも可
+      q.choices.forEach((c, i) => {
+        if (!c.exp) c.exp = c.explanation || (Array.isArray(q.choiceExps) ? q.choiceExps[i] : '') || '';
+      });
     }
   }
 }
@@ -3700,7 +3709,10 @@ async function renderHome() {
   // カスタム科目のデータをStateに復元
 const customDataAll = CustomSubjects.loadAllData();
 for (const cs of CustomSubjects.load()) {
-  if (customDataAll[cs.id]) State.subjectsData[cs.id] = customDataAll[cs.id];
+  if (customDataAll[cs.id]) {
+    enrichChoiceQuestions(customDataAll[cs.id]);
+    State.subjectsData[cs.id] = customDataAll[cs.id];
+  }
 }
 
   const app = $('#app');
@@ -4801,7 +4813,7 @@ function buildChoiceListHTML(q, existingGrade) {
               <span class="material-symbols-outlined">close</span>
             </button>
           </div>
-          <div class="choice-exp">${formatExp(c.exp || '')}</div>
+          ${c.exp ? `<div class="choice-exp"><div class="choice-exp-inner">${formatExp(c.exp)}</div></div>` : ''}
         </div>`;
       }).join('')}
     </div>
