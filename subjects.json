@@ -20,7 +20,8 @@
       "label": "4年後期科目",
       "subjects": [
         { "id": "Ge",  "name": "老年医学",   "subname": "Geriatric medicine",  "color": "#57303B", "file": "ge.json"  },
- { "id": "Ne",  "name": "脳神経外科",   "subname": "Neurosurgery",  "color": "#00B47B", "file": "ne.json"  }
+ { "id": "NE",  "name": "脳神経外科学",   "subname": "Neurosurgery",  "color": "#00B47B", "file": "ne.json"  },
+{ "id": "NR",  "name": "神経病学",   "subname": "Neurology",  "color": "#42BFBF", "file": "NR.json"  }
       ]
     },
     {
